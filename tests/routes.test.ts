@@ -179,18 +179,29 @@ describe('API request boundaries', () => {
 
   it('logs only Redis variable presence for rate-limit failures and ignores non-server errors', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    logSafeAIError(new AIProviderError('rate-limit-unavailable', 'redis-misconfigured'), 503, {
+    logSafeAIError(new AIProviderError('rate-limit-unavailable', 'redis-unavailable', 503, undefined, 'upstream-http'), 503, {
       UPSTASH_REDIS_REST_URL: 'https://private-redis.example',
+      UPSTASH_REDIS_REST_TOKEN: 'private-redis-token',
+      RATE_LIMIT_HASH_SECRET: 'private-hash-secret-that-is-long-enough',
     });
     logSafeAIError(new AIProviderError('generation-limit'), 429, {});
 
     expect(log).toHaveBeenCalledTimes(1);
     expect(log).toHaveBeenCalledWith('AI route failure', {
-      category: 'redis-misconfigured',
+      category: 'redis-unavailable',
       status: 503,
+      failureStage: 'upstream-http',
       hasUpstashUrl: true,
-      hasUpstashToken: false,
+      hasUpstashToken: true,
+      hasRateLimitHashSecret: true,
+      hashSecretLengthOk: true,
+      upstashUrlUsesHttps: true,
+      upstashUrlHasWhitespace: false,
+      upstashUrlHasQuotes: false,
     });
+    expect(JSON.stringify(log.mock.calls)).not.toContain('private-redis.example');
+    expect(JSON.stringify(log.mock.calls)).not.toContain('private-redis-token');
+    expect(JSON.stringify(log.mock.calls)).not.toContain('private-hash-secret');
   });
 
 });

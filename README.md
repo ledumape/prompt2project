@@ -107,14 +107,15 @@ Open [http://localhost:3000](http://localhost:3000). For a production build, run
 
 ## Verification
 
-The following local checks passed on **October 15, 2026**:
+The following local checks passed on **December 12, 2026**:
 
 | Command | Result |
 | --- | --- |
-| `npm test` | PASS — 122 tests across 22 files |
+| `npm test` | PASS — 125 tests across 23 files |
 | `npm run lint` | PASS |
 | `npm run typecheck` | PASS |
 | `npm run build` | PASS — includes client-bundle secret scan |
+| `npm run test:e2e` | PASS — 2 browser-flow tests, including mobile-width overflow checks |
 | `npm audit` | PASS — 0 reported vulnerabilities |
 | `git diff --check` | PASS |
 

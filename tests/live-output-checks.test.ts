@@ -94,7 +94,7 @@ if (liveTestsEnabled) {
   describe('live OpenRouter spec generation', () => {
     it.each(scenarios)('$mode output follows the selected language and supplied numeric facts', async (scenario) => {
       const apiKey = process.env.OPENROUTER_API_KEY;
-      const model = process.env.OPENROUTER_MODEL || 'openai/gpt-6-luna';
+      const model = process.env.OPENROUTER_MODEL || 'google/gemini-2.5-flash-lite';
       if (!apiKey) throw new Error('Live provider validation is enabled but the OpenRouter key is not configured.');
       const input = ideaInputSchema.parse({ idea: scenario.idea, platform: 'Mobile', outputLanguage: scenario.mode.startsWith('Same as input') ? 'Same as input' : scenario.mode });
       const provider = new OpenRouterProvider(apiKey, model);

@@ -97,7 +97,15 @@ describe('shared generation rate limit', () => {
     const redisFetch = vi.fn().mockResolvedValue(new Response('{}', { status: 429 }));
 
     await expect(consumeGeneration('203.0.113.5', env, redisFetch)).rejects.toMatchObject({
-      code: 'rate-limit-unavailable', category: 'redis-unavailable', upstreamStatus: 429,
+      code: 'rate-limit-unavailable', category: 'redis-unavailable', upstreamStatus: 429, failureStage: 'upstream-http',
+    });
+  });
+
+  it('distinguishes Redis transport failures from an HTTP response without retaining error details', async () => {
+    const redisFetch = vi.fn().mockRejectedValue(new Error('private URL and token must not escape'));
+
+    await expect(consumeGeneration('203.0.113.5', env, redisFetch)).rejects.toMatchObject({
+      code: 'rate-limit-unavailable', category: 'redis-unavailable', failureStage: 'transport',
     });
   });
 

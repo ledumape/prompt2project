@@ -9,7 +9,7 @@ export function createAIProvider(env: Record<string, string | undefined> = proce
 
   if (selected === 'openrouter') {
     if (!env.OPENROUTER_API_KEY) throw new AIProviderError('configuration', 'provider-auth');
-    return new OpenRouterProvider(env.OPENROUTER_API_KEY, env.OPENROUTER_MODEL || 'openai/gpt-6-luna');
+    return new OpenRouterProvider(env.OPENROUTER_API_KEY, env.OPENROUTER_MODEL || 'google/gemini-2.5-flash-lite');
   }
 
   if (selected === 'gemini') {

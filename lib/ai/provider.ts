@@ -19,6 +19,8 @@ export type ResponseValidationFailure =
   | 'invalid-json'
   | 'schema-mismatch';
 
+export type SafeFailureStage = 'transport' | 'upstream-http' | 'invalid-json' | 'unexpected-response';
+
 export interface AIProvider {
   analyzeIdea(input: IdeaInput): Promise<Discovery>;
   generateSpec(request: SpecRequest): Promise<ProjectSpec>;
@@ -30,6 +32,7 @@ export class AIProviderError extends Error {
     readonly category: AIErrorCategory = 'unknown',
     readonly upstreamStatus?: number,
     readonly validationFailure?: ResponseValidationFailure,
+    readonly failureStage?: SafeFailureStage,
   ) {
     super(code);
     this.name = 'AIProviderError';

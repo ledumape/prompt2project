@@ -38,25 +38,33 @@ export async function consumeGeneration(
   const ipHash = createHmac('sha256', hashSecret).update(ip).digest('hex');
   const endpoint = url.endsWith('/') ? url : `${url}/`;
 
+  let response: Response;
   try {
-    const response = await fetcher(endpoint, {
+    response = await fetcher(endpoint, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(['EVAL', redisScript, 1, `prompt2project:generation:v1:${ipHash}`, GENERATION_LIMIT, WINDOW_SECONDS]),
       cache: 'no-store',
       signal: AbortSignal.timeout(4_000),
     });
-    if (!response.ok) {
-      const category = response.status === 401 || response.status === 403 ? 'redis-misconfigured' : 'redis-unavailable';
-      throw new AIProviderError('rate-limit-unavailable', category, response.status);
-    }
-    const payload: unknown = await response.json();
-    if (!payload || typeof payload !== 'object' || !('result' in payload) || (payload.result !== 0 && payload.result !== 1)) {
-      throw new AIProviderError('rate-limit-unavailable', 'redis-unavailable');
-    }
-    return payload.result === 1;
   } catch (error) {
-    if (error instanceof AIProviderError) throw error;
-    throw new AIProviderError('rate-limit-unavailable', 'redis-unavailable');
+    const category = error instanceof AIProviderError ? error.category : 'redis-unavailable';
+    throw new AIProviderError('rate-limit-unavailable', category, undefined, undefined, 'transport');
   }
+
+  if (!response.ok) {
+    const category = response.status === 401 || response.status === 403 ? 'redis-misconfigured' : 'redis-unavailable';
+    throw new AIProviderError('rate-limit-unavailable', category, response.status, undefined, 'upstream-http');
+  }
+
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new AIProviderError('rate-limit-unavailable', 'redis-unavailable', response.status, undefined, 'invalid-json');
+  }
+  if (!payload || typeof payload !== 'object' || !('result' in payload) || (payload.result !== 0 && payload.result !== 1)) {
+    throw new AIProviderError('rate-limit-unavailable', 'redis-unavailable', response.status, undefined, 'unexpected-response');
+  }
+  return payload.result === 1;
 }

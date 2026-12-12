@@ -43,7 +43,7 @@ describe('OpenRouterProvider', () => {
       headers: expect.objectContaining({ Authorization: 'Bearer test-key' }),
     }));
     const body = JSON.parse(fetchMock.mock.calls[0][1].body as string);
-    expect(body.model).toBe('openai/gpt-6-luna');
+    expect(body.model).toBe('google/gemini-2.5-flash-lite');
     expect(body.max_tokens).toBe(3072);
     expect(body.provider.require_parameters).toBe(true);
     expect(body.response_format.json_schema.strict).toBe(true);
@@ -56,6 +56,18 @@ describe('OpenRouterProvider', () => {
     await expect(new OpenRouterProvider('test-key').analyzeIdea(ideaInputSchema.parse({
       idea: 'A group trip planner', outputLanguage: 'English',
     }))).rejects.toMatchObject({ code: 'unavailable', category: 'provider-rate-limit' });
+  });
+
+  it('bounds the provider operation and reports timeouts without retrying them', async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new DOMException('The operation timed out.', 'TimeoutError'));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(new OpenRouterProvider('test-key').analyzeIdea(ideaInputSchema.parse({
+      idea: 'A group trip planner', outputLanguage: 'English',
+    }))).rejects.toMatchObject({ code: 'unavailable', category: 'provider-timeout' });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[1].signal).toBeInstanceOf(AbortSignal);
   });
 
   it('caps spec output while preserving the full structured schema', async () => {

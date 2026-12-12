@@ -17,7 +17,7 @@ describe('AI provider selection', () => {
     });
 
     expect(defaultProvider).toBeInstanceOf(OpenRouterProvider);
-    expect((defaultProvider as unknown as { model: string }).model).toBe('openai/gpt-6-luna');
+    expect((defaultProvider as unknown as { model: string }).model).toBe('google/gemini-2.5-flash-lite');
     expect((configuredProvider as unknown as { model: string }).model).toBe('openai/gpt-6-sol');
   });
 

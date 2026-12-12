@@ -10,6 +10,13 @@ import { appendSemanticFeedback, generateWithSemanticRetry, validateDiscoverySem
 
 type OpenRouterFailureReason = 'unsupported-structured-output' | 'invalid-response-schema' | 'model-unavailable' | 'provider-rejected';
 
+const GENERATION_TIMEOUT_MS = 80_000;
+
+function isTimeoutError(error: unknown): boolean {
+  return Boolean(error && typeof error === 'object' && 'name' in error
+    && (error.name === 'AbortError' || error.name === 'TimeoutError'));
+}
+
 async function failureReason(response: Response): Promise<OpenRouterFailureReason> {
   let details = '';
   try {
@@ -55,7 +62,7 @@ function parseResponse<T>(content: unknown, schema: z.ZodType<T>, normalize?: (v
 }
 
 export class OpenRouterProvider implements AIProvider {
-  constructor(private readonly apiKey: string, private readonly model = 'openai/gpt-6-luna') {}
+  constructor(private readonly apiKey: string, private readonly model = 'google/gemini-2.5-flash-lite') {}
 
   private async generate<T>(
     prompt: string,
@@ -67,6 +74,8 @@ export class OpenRouterProvider implements AIProvider {
     language: 'English' | 'Português',
     normalize?: (value: T) => T,
   ): Promise<T> {
+    // Bound the full provider operation, including its single semantic retry.
+    const generationSignal = AbortSignal.timeout(GENERATION_TIMEOUT_MS);
     const generateOnce = async (retryReason?: ResponseValidationFailure): Promise<T> => {
       let response: Response;
       try {
@@ -94,9 +103,10 @@ export class OpenRouterProvider implements AIProvider {
             },
           }),
           cache: 'no-store',
+          signal: generationSignal,
         });
       } catch (error) {
-        const timedOut = error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError');
+        const timedOut = isTimeoutError(error);
         throw new AIProviderError('unavailable', timedOut ? 'provider-timeout' : 'provider-unavailable');
       }
 

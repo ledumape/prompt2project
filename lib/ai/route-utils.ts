@@ -47,12 +47,20 @@ export function logSafeAIError(
   const category: AIErrorCategory = error instanceof AIProviderError ? error.category : 'unknown';
   const diagnosticStatus = error instanceof AIProviderError ? error.upstreamStatus ?? status : status;
   const safeDetails: Record<string, string | number | boolean> = { category, status: diagnosticStatus };
+  if (error instanceof AIProviderError && error.failureStage) safeDetails.failureStage = error.failureStage;
   if (error instanceof AIProviderError && error.validationFailure) {
     safeDetails.validationFailure = error.validationFailure;
   }
   if (category === 'redis-unavailable' || category === 'redis-misconfigured') {
+    const hashSecret = env.RATE_LIMIT_HASH_SECRET;
     safeDetails.hasUpstashUrl = Boolean(env.UPSTASH_REDIS_REST_URL);
     safeDetails.hasUpstashToken = Boolean(env.UPSTASH_REDIS_REST_TOKEN);
+    safeDetails.hasRateLimitHashSecret = Boolean(hashSecret);
+    safeDetails.hashSecretLengthOk = Boolean(hashSecret && Buffer.byteLength(hashSecret, 'utf8') >= 32);
+    const url = env.UPSTASH_REDIS_REST_URL;
+    safeDetails.upstashUrlUsesHttps = Boolean(url && /^https:\/\//i.test(url));
+    safeDetails.upstashUrlHasWhitespace = Boolean(url && url !== url.trim());
+    safeDetails.upstashUrlHasQuotes = Boolean(url && (url.startsWith('"') || url.endsWith('"') || url.startsWith("'") || url.endsWith("'")));
   } else if (category.startsWith('provider-') || category === 'schema-mismatch' || category === 'unknown') {
     if (env.AI_PROVIDER?.toLowerCase() === 'openrouter') safeDetails.hasOpenRouterApiKey = Boolean(env.OPENROUTER_API_KEY);
   }
