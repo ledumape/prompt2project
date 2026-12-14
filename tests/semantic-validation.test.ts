@@ -68,6 +68,21 @@ describe('semantic response validation', () => {
     expect(validateSpecSemantics(shortField, request())).toBe('essential-field-too-short');
   });
 
+  it('treats Portuguese um/uma as indefinite articles unless the count is explicit', () => {
+    const input = ideaInputSchema.parse({ idea: 'Quero organizar uma horta comunitária para os vizinhos.', outputLanguage: 'Português' });
+    const genericArticle = discoverySchema.parse({
+      projectUnderstanding: 'Uma tela simples permite consultar informações da horta comunitária.',
+      knownInformation: [], missingInformation: [], questions: [], challenges: [], readyForSpec: true,
+    });
+    const explicitCount = discoverySchema.parse({
+      ...genericArticle,
+      projectUnderstanding: 'A horta terá apenas uma tela principal para consulta.',
+    });
+
+    expect(validateDiscoverySemantics(genericArticle, input)).toBeNull();
+    expect(validateDiscoverySemantics(explicitCount, input)).toBe('unsupported-quantity');
+  });
+
   it('keeps structurally empty required fields rejected by the existing schema', () => {
     const emptyField = { ...spec(), overview: { ...spec().overview, problem: '' } };
 
@@ -130,6 +145,8 @@ describe('semantic response validation', () => {
     expect(generate.mock.calls[1]?.[0]).toBe('wrong-language');
     expect(semanticRetryInstruction('wrong-language', 'English')).toContain('requested language');
     expect(semanticRetryInstruction('unsupported-quantity', 'Português')).toContain('idioma solicitado');
+    expect(semanticRetryInstruction('unsupported-quantity', 'Português')).toContain('Não numere itens das listas JSON');
+    expect(semanticRetryInstruction('unsupported-quantity', 'English')).toContain('Do not number JSON list items');
     expect(JSON.stringify(generate.mock.calls)).not.toContain('Um aplicativo para amigos.');
   });
 

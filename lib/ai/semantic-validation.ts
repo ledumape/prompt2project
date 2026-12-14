@@ -93,6 +93,13 @@ function normalizedNumber(value: string): string {
     .replace(/\d+|[a-záêô]+/giu, (part) => numberWords[part] || part);
 }
 
+function isIndefinitePortugueseArticle(value: string, text: string, index: number): boolean {
+  const article = value.trim().toLocaleLowerCase();
+  if (article !== 'um' && article !== 'uma') return false;
+  const prefix = text.slice(0, index).trimEnd();
+  return !/(?:apenas|somente|só|exatamente|precisamente)$/iu.test(prefix);
+}
+
 function quantityClaims(text: string): Set<string> {
   const claims = new Set<string>();
   if (/\b(?:couples?|casais?|um casal|a couple|both partners|os dois|as duas pessoas|me and my (?:partner|girlfriend|boyfriend|wife|husband)|my (?:partner|girlfriend|boyfriend|wife|husband) and i|eu e minha? (?:parceira|namorada|esposa)|eu e meu (?:parceiro|namorado|marido)|minha? (?:parceira|namorada|esposa) e eu|meu (?:parceiro|namorado|marido) e eu)\b/iu.test(text)) {
@@ -101,7 +108,9 @@ function quantityClaims(text: string): Set<string> {
   for (const { category, pattern } of quantityUnits) {
     const expression = new RegExp(String.raw`\b(${numberSource})\s*(?:${pattern})(?=$|\b|%)`, 'giu');
     for (const match of text.matchAll(expression)) {
-      if (match[1]) claims.add(`${category}:${normalizedNumber(match[1])}`);
+      if (match[1] && !isIndefinitePortugueseArticle(match[1], text, match.index ?? 0)) {
+        claims.add(`${category}:${normalizedNumber(match[1])}`);
+      }
     }
   }
   for (const match of text.matchAll(/(?:R\$|US\$|[$€£])\s*(\d+(?:[.,]\d+)?)/giu)) {
@@ -162,7 +171,12 @@ export function semanticRetryInstruction(reason: ResponseValidationFailure, lang
       'schema-mismatch': 'A resposta anterior não correspondeu ao esquema exigido. Corrija os tipos dos campos, limite cada texto a 800 caracteres e cada lista a 20 itens.',
     },
   };
-  return feedback[language][reason];
+  const instruction = feedback[language][reason];
+  if (reason !== 'unsupported-quantity') return instruction;
+  const quantityDetail = language === 'Português'
+    ? 'Não numere itens das listas JSON nem use palavras como um ou uma para quantificar pessoas, usuários, funcionalidades, telas, páginas ou integrações sem essa quantidade explícita no contexto.'
+    : 'Do not number JSON list items or use words such as one to quantify people, users, features, screens, pages, or integrations unless that quantity is explicit in the context.';
+  return `${instruction} ${quantityDetail}`;
 }
 
 export function appendSemanticFeedback(prompt: string, reason: ResponseValidationFailure, language: ResolvedOutputLanguage): string {

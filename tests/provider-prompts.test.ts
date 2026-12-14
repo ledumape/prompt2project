@@ -56,6 +56,8 @@ describe('spec provider prompts', () => {
     expect(instruction).toContain('Write every descriptive value in the requested language');
     expect(instruction).toContain('do not mix languages within a sentence');
     expect(instruction).toContain('Do not invent audience segments or numeric audience sizes');
+    expect(instruction).toContain('Do not number JSON array items');
+    expect(instruction).toContain('one, um, or uma to state counts');
     expect(instruction).toContain('Translate context rather than copying prose written in another language');
     expect(instruction).toContain('only when supplied in the idea, target-user field, or answers');
     expect(instruction).toContain('Use natural, beginner-friendly wording when appropriate');
